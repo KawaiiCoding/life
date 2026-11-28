@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Life</title>
+  <meta name="description" content="Your life, levelled up. Bank, fitness and focus tracker." />
+  <meta name="theme-color" content="#151314" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Life" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="phone">
+    <header class="top">
+      <div>
+        <h1 id="name">Jason</h1>
+        <div id="status" class="status">Healthy</div>
+      </div>
+      <button id="openSettings" class="avatar" aria-label="Open settings">
+        <span id="initials">J</span>
+        <span class="avatar-gear" data-icon="sliders"></span>
+      </button>
+    </header>
+
+    <main class="scroll">
+      <!-- BANK -->
+      <h2 class="section">Bank</h2>
+      <section class="card bank tap" id="bankCard" aria-expanded="false">
+        <div class="bank-top">
+          <span class="chip"><span data-icon="landmark"></span>Savings</span>
+          <span class="live salary-only"><i></i>Live</span>
+        </div>
+        <div class="balance" id="balance">€0.00</div>
+        <div class="rate salary-only" id="rate"><span data-icon="trending"></span><span>+€0.0000 / sec</span></div>
+        <div class="bank-more" id="bankMore"><div>
+        <div class="stats3 salary-only">
+          <div><small>Per hour</small><b id="perHour">€0</b></div>
+          <div><small>Today</small><b id="today">€0</b></div>
+          <div><small>Per day</small><b id="perDay">€0</b></div>
+        </div>
+        <div class="stats3 nopay-only">
+          <div><small>In today</small><b id="inToday">€0</b></div>
+          <div><small>Out today</small><b id="outToday">€0</b></div>
+          <div><small>This month</small><b id="netMonth">€0</b></div>
+        </div>
+        <div class="money-btns">
+          <button type="button" class="btn ghost" id="addMoney"><span data-icon="plus"></span>Add</button>
+          <button type="button" class="btn ghost" id="spendMoney"><span data-icon="minus"></span>Spend</button>
+        </div>
+        <ul class="tx" id="txList"></ul>
+        <div class="panel salary-only">
+          <div class="panel-row">
+            <span>This pay cycle</span>
+            <span id="monthLabel" class="muted">€0 / €4,000</span>
+          </div>
+          <div class="bar"><i id="monthBar"></i></div>
+          <div class="pay-info" id="payInfo"></div>
+        </div>
+        </div></div>
+        <span class="bank-chev" data-icon="chevron" aria-hidden="true"></span>
+      </section>
+
+      <!-- FITNESS -->
+      <h2 class="section">Fitness</h2>
+      <div id="fitness"></div>
+
+      <!-- FOCUS -->
+      <h2 class="section">Focus</h2>
+      <section class="card focus" id="focusCard">
+        <div class="card-head">
+          <div>
+            <div class="title purple">Focus</div>
+            <div class="sub" id="focusLevel">Level 1</div>
+          </div>
+          <div class="ring-wrap purple" id="focusRing"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-row">
+            <span id="focusPanel">Do small things. Stay sharp.</span>
+            <span data-icon="target" class="panel-icon"></span>
+          </div>
+        </div>
+      </section>
+      <div class="actions" id="actions"></div>
+
+      <p class="foot"><span data-icon="check"></span> Saved on this device</p>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <dialog id="settings" class="sheet">
+    <form method="dialog" id="settingsForm">
+      <div class="sheet-grip"></div>
+      <div class="sheet-head">
+        <h3>Settings</h3>
+        <button type="button" class="icon-btn" id="closeSettings" aria-label="Close"><span data-icon="x"></span></button>
+      </div>
+
+      <label class="field"><span>Name</span><input name="name" maxlength="24" autocomplete="off" /></label>
+      <label class="field"><span>Currency</span>
+          <select name="currency">
+            <option value="EUR">€ EUR</option>
+            <option value="USD">$ USD</option>
+            <option value="GBP">£ GBP</option>
+            <option value="CHF">CHF</option>
+            <option value="PLN">zł PLN</option>
+            <option value="SEK">kr SEK</option>
+          </select>
+      </label>
+
+      <div class="field"><span>Income type</span>
+        <div class="seg">
+          <label><input type="radio" name="mode" value="salary" /><span><span data-icon="landmark"></span>Paycheck</span></label>
+          <label><input type="radio" name="mode" value="none" /><span><span data-icon="wallet"></span>No paycheck</span></label>
+        </div>
+      </div>
+      <div id="salaryFields">
+      <label class="field"><span>Monthly income</span><input name="income" type="number" inputmode="decimal" min="0" step="any" /></label>
+      <label class="field"><span>Payday (day of month)</span><input name="payday" type="number" inputmode="numeric" min="1" max="31" step="1" /></label>
+      <label class="toggle"><span><b>Earn during work hours only</b><small>Balance grows while you work</small></span><input type="checkbox" name="workOnly" /><i></i></label>
+      <div class="row2 even">
+        <label class="field"><span>Work starts</span><input name="workStart" type="time" /></label>
+        <label class="field"><span>Hours per day</span><input name="workHours" type="number" inputmode="decimal" min="0.5" max="24" step="0.5" /></label>
+      </div>
+      <div class="field"><span>Work days</span><div class="days"><label class="day"><input type="checkbox" name="workDay" value="1" /><span>M</span></label><label class="day"><input type="checkbox" name="workDay" value="2" /><span>T</span></label><label class="day"><input type="checkbox" name="workDay" value="3" /><span>W</span></label><label class="day"><input type="checkbox" name="workDay" value="4" /><span>T</span></label><label class="day"><input type="checkbox" name="workDay" value="5" /><span>F</span></label><label class="day"><input type="checkbox" name="workDay" value="6" /><span>S</span></label><label class="day"><input type="checkbox" name="workDay" value="0" /><span>S</span></label></div></div>
+      </div>
+      <label class="field"><span>Current balance</span><input name="balance" type="number" inputmode="decimal" step="any" /></label>
+      <div class="row2 even">
+        <label class="field"><span>Sex</span>
+          <select name="sex">
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+        </label>
+        <label class="field"><span>Training intensity</span>
+          <select name="intensity">
+            <option value="light">Light</option>
+            <option value="moderate">Moderate</option>
+            <option value="hard">Hard</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint" id="restHint"></p>
+
+      <label class="toggle"><span><b>Cooldowns</b><small>Limit how often focus actions count</small></span><input type="checkbox" name="cooldowns" /><i></i></label>
+      <label class="toggle"><span><b>Haptics</b><small>Vibrate on tap</small></span><input type="checkbox" name="haptics" /><i></i></label>
+
+      <div class="btn-grid">
+        <button type="button" class="btn ghost" id="exportBtn"><span data-icon="download"></span>Export</button>
+        <button type="button" class="btn ghost" id="importBtn"><span data-icon="upload"></span>Import</button>
+        <button type="button" class="btn ghost" id="installBtn" hidden><span data-icon="plus"></span>Install app</button>
+        <button type="button" class="btn danger" id="resetBtn"><span data-icon="reset"></span><span>Reset all</span></button>
+      </div>
+      <input type="file" id="importFile" accept="application/json" hidden />
+
+      <button type="submit" class="btn primary" id="saveBtn"><span data-icon="check"></span>Save</button>
+    </form>
+  </dialog>
+
+  <!-- ADD / SPEND -->
+  <dialog id="moneyDlg" class="sheet">
+    <form method="dialog" id="moneyForm">
+      <div class="sheet-grip"></div>
+      <div class="sheet-head">
+        <h3 id="moneyTitle">Add money</h3>
+        <button type="button" class="icon-btn" id="closeMoney" aria-label="Close"><span data-icon="x"></span></button>
+      </div>
+      <div class="seg">
+        <label><input type="radio" name="kind" value="in" /><span><span data-icon="plus"></span>Add</span></label>
+        <label><input type="radio" name="kind" value="out" /><span><span data-icon="minus"></span>Spend</span></label>
+      </div>
+      <label class="field amount"><span>Amount</span><input name="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" required /></label>
+      <div class="quick" id="quickAmounts"></div>
+      <label class="field"><span>Note (optional)</span><input name="note" maxlength="40" autocomplete="off" placeholder="Groceries, gift, side job…" /></label>
+      <button type="submit" class="btn primary"><span data-icon="check"></span><span id="moneySubmit">Add</span></button>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
