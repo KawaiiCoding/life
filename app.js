@@ -42,7 +42,7 @@ const XP_PER_LEVEL = 100;
 
 const WORKOUTS = {
   strength: { label: 'Strength Workout', icon: 'heart', color: '', xp: 25, gain: 'Stronger', stat: 'Strength', locked: 'You got stronger' },
-  cardio:   { label: 'Cardio Workout',   icon: 'zap',   color: 'green', xp: 25, gain: 'More stamina', stat: 'Stamina', locked: 'You can run a bit longer' },
+  cardio:   { label: 'Cardio Workout',   icon: 'zap',   color: 'green', xp: 25, gain: 'Stronger heart', stat: 'Cardio', locked: 'Your heart got stronger, less out of breath' },
 };
 const ACTIONS = {
   wash:  { label: 'Wash face',    icon: 'droplet',  xp: 6,  cd: 3 * HOUR },
