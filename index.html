@@ -99,90 +99,114 @@
 
   <!-- SETTINGS -->
   <dialog id="settings" class="sheet">
-    <form method="dialog" id="settingsForm">
-      <div class="sheet-grip"></div>
-      <div class="sheet-head">
-        <h3>Settings</h3>
-        <button type="button" class="icon-btn" id="closeSettings" aria-label="Close"><span data-icon="x"></span></button>
-      </div>
-
-      <label class="field"><span>Name</span><input name="name" maxlength="24" autocomplete="off" /></label>
-      <label class="field"><span>Currency</span>
-          <select name="currency">
-            <option value="EUR">€ EUR</option>
-            <option value="USD">$ USD</option>
-            <option value="GBP">£ GBP</option>
-            <option value="CHF">CHF</option>
-            <option value="PLN">zł PLN</option>
-            <option value="SEK">kr SEK</option>
-          </select>
-      </label>
-
-      <div class="field"><span>Income type</span>
-        <div class="seg">
-          <label><input type="radio" name="mode" value="salary" /><span><span data-icon="landmark"></span>Paycheck</span></label>
-          <label><input type="radio" name="mode" value="none" /><span><span data-icon="wallet"></span>No paycheck</span></label>
+    <form method="dialog" id="settingsForm" novalidate>
+      <div class="sheet-top">
+        <div class="sheet-grip"></div>
+        <div class="sheet-head">
+          <h3>Settings</h3>
+          <button type="button" class="icon-btn" id="closeSettings" aria-label="Close"><span data-icon="x"></span></button>
         </div>
       </div>
-      <div id="salaryFields">
-      <label class="field"><span>Monthly income</span><input name="income" type="number" inputmode="decimal" min="0" step="any" /></label>
-      <label class="field"><span>Payday (day of month)</span><input name="payday" type="number" inputmode="numeric" min="1" max="31" step="1" /></label>
-      <label class="toggle"><span><b>Earn during work hours only</b><small>Balance grows while you work</small></span><input type="checkbox" name="workOnly" /><i></i></label>
-      <div class="row2 even">
-        <label class="field"><span>Work starts</span><input name="workStart" type="time" /></label>
-        <label class="field"><span>Hours per day</span><input name="workHours" type="number" inputmode="decimal" min="0.5" max="24" step="0.5" /></label>
-      </div>
-      <div class="field"><span>Work days</span><div class="days"><label class="day"><input type="checkbox" name="workDay" value="1" /><span>M</span></label><label class="day"><input type="checkbox" name="workDay" value="2" /><span>T</span></label><label class="day"><input type="checkbox" name="workDay" value="3" /><span>W</span></label><label class="day"><input type="checkbox" name="workDay" value="4" /><span>T</span></label><label class="day"><input type="checkbox" name="workDay" value="5" /><span>F</span></label><label class="day"><input type="checkbox" name="workDay" value="6" /><span>S</span></label><label class="day"><input type="checkbox" name="workDay" value="0" /><span>S</span></label></div></div>
-      </div>
-      <label class="field"><span>Current balance</span><input name="balance" type="number" inputmode="decimal" step="any" /></label>
-      <div class="row2 even">
-        <label class="field"><span>Sex</span>
-          <select name="sex">
-            <option value="male">Male</option>
-            <option value="female">Female</option>
-          </select>
-        </label>
-        <label class="field"><span>Training intensity</span>
-          <select name="intensity">
-            <option value="light">Light</option>
-            <option value="moderate">Moderate</option>
-            <option value="hard">Hard</option>
-          </select>
-        </label>
-      </div>
-      <p class="hint" id="restHint"></p>
 
-      <label class="toggle"><span><b>Cooldowns</b><small>Limit how often focus actions count</small></span><input type="checkbox" name="cooldowns" /><i></i></label>
-      <label class="toggle"><span><b>Haptics</b><small>Vibrate on tap</small></span><input type="checkbox" name="haptics" /><i></i></label>
+      <section class="set">
+        <h4><span data-icon="user"></span>You</h4>
+        <label class="field"><span>Name</span><input name="name" maxlength="24" autocomplete="off" autocapitalize="words" enterkeyhint="done" /></label>
+      </section>
 
-      <div class="btn-grid">
-        <button type="button" class="btn ghost" id="exportBtn"><span data-icon="download"></span>Export</button>
-        <button type="button" class="btn ghost" id="importBtn"><span data-icon="upload"></span>Import</button>
-        <button type="button" class="btn ghost" id="installBtn" hidden><span data-icon="plus"></span>Install app</button>
-        <button type="button" class="btn danger" id="resetBtn"><span data-icon="reset"></span><span>Reset all</span></button>
-      </div>
-      <input type="file" id="importFile" accept="application/json" hidden />
+      <section class="set">
+        <h4><span data-icon="wallet"></span>Money</h4>
+        <div class="field"><span>Income type</span>
+          <div class="seg">
+            <label><input type="radio" name="mode" value="salary" /><span><span data-icon="landmark"></span>Paycheck</span></label>
+            <label><input type="radio" name="mode" value="none" /><span><span data-icon="wallet"></span>No paycheck</span></label>
+          </div>
+        </div>
+        <div class="row2">
+          <label class="field"><span>Current balance</span><input name="balance" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" /></label>
+          <label class="field"><span>Currency</span>
+            <select name="currency">
+              <option value="EUR">€ EUR</option>
+              <option value="USD">$ USD</option>
+              <option value="GBP">£ GBP</option>
+              <option value="CHF">CHF</option>
+              <option value="PLN">zł PLN</option>
+              <option value="SEK">kr SEK</option>
+            </select>
+          </label>
+        </div>
+        <div id="salaryFields">
+          <div class="row2">
+            <label class="field"><span>Monthly income</span><input name="income" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" /></label>
+            <label class="field"><span>Payday</span><input name="payday" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="1–31" autocomplete="off" enterkeyhint="done" /></label>
+          </div>
+          <label class="toggle"><span><b>Earn during work hours only</b><small>Balance grows while you work</small></span><input type="checkbox" name="workOnly" /><i></i></label>
+          <div class="row2 even">
+            <label class="field"><span>Work starts</span><input name="workStart" type="time" /></label>
+            <label class="field"><span>Hours per day</span><input name="workHours" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" /></label>
+          </div>
+          <div class="field"><span>Work days</span><div class="days"><label class="day"><input type="checkbox" name="workDay" value="1" /><span>M</span></label><label class="day"><input type="checkbox" name="workDay" value="2" /><span>T</span></label><label class="day"><input type="checkbox" name="workDay" value="3" /><span>W</span></label><label class="day"><input type="checkbox" name="workDay" value="4" /><span>T</span></label><label class="day"><input type="checkbox" name="workDay" value="5" /><span>F</span></label><label class="day"><input type="checkbox" name="workDay" value="6" /><span>S</span></label><label class="day"><input type="checkbox" name="workDay" value="0" /><span>S</span></label></div></div>
+        </div>
+      </section>
 
-      <button type="submit" class="btn primary" id="saveBtn"><span data-icon="check"></span>Save</button>
+      <section class="set">
+        <h4><span data-icon="heart"></span>Workouts</h4>
+        <div class="row2 even">
+          <label class="field"><span>Sex</span>
+            <select name="sex">
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+            </select>
+          </label>
+          <label class="field"><span>Intensity</span>
+            <select name="intensity">
+              <option value="light">Light</option>
+              <option value="moderate">Moderate</option>
+              <option value="hard">Hard</option>
+            </select>
+          </label>
+        </div>
+        <p class="hint" id="restHint"></p>
+      </section>
+
+      <section class="set">
+        <h4><span data-icon="sliders"></span>App</h4>
+        <label class="toggle"><span><b>Cooldowns</b><small>Limit how often focus actions count</small></span><input type="checkbox" name="cooldowns" /><i></i></label>
+        <label class="toggle"><span><b>Haptics</b><small>Vibrate on tap (Android)</small></span><input type="checkbox" name="haptics" /><i></i></label>
+      </section>
+
+      <section class="set">
+        <h4><span data-icon="download"></span>Data</h4>
+        <div class="btn-grid">
+          <button type="button" class="btn ghost" id="exportBtn"><span data-icon="download"></span>Export</button>
+          <button type="button" class="btn ghost" id="importBtn"><span data-icon="upload"></span>Import</button>
+          <button type="button" class="btn ghost" id="installBtn" hidden><span data-icon="plus"></span>Install app</button>
+          <button type="button" class="btn danger" id="resetBtn"><span data-icon="reset"></span><span>Reset all</span></button>
+        </div>
+        <input type="file" id="importFile" accept="application/json,.json" hidden />
+      </section>
+
+      <div class="sheet-save"><button type="submit" class="btn primary" id="saveBtn"><span data-icon="check"></span>Save</button></div>
     </form>
   </dialog>
 
   <!-- ADD / SPEND -->
   <dialog id="moneyDlg" class="sheet">
-    <form method="dialog" id="moneyForm">
-      <div class="sheet-grip"></div>
-      <div class="sheet-head">
-        <h3 id="moneyTitle">Add money</h3>
-        <button type="button" class="icon-btn" id="closeMoney" aria-label="Close"><span data-icon="x"></span></button>
+    <form method="dialog" id="moneyForm" novalidate>
+      <div class="sheet-top">
+        <div class="sheet-grip"></div>
+        <div class="sheet-head">
+          <h3 id="moneyTitle">Add money</h3>
+          <button type="button" class="icon-btn" id="closeMoney" aria-label="Close"><span data-icon="x"></span></button>
+        </div>
       </div>
       <div class="seg">
         <label><input type="radio" name="kind" value="in" /><span><span data-icon="plus"></span>Add</span></label>
         <label><input type="radio" name="kind" value="out" /><span><span data-icon="minus"></span>Spend</span></label>
       </div>
-      <label class="field amount"><span>Amount</span><input name="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" required /></label>
+      <label class="field amount"><span>Amount</span><input name="amount" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" enterkeyhint="done" /></label>
       <div class="quick" id="quickAmounts"></div>
       <label class="field"><span>Note (optional)</span><input name="note" maxlength="40" autocomplete="off" placeholder="Groceries, gift, side job…" /></label>
-      <button type="submit" class="btn primary"><span data-icon="check"></span><span id="moneySubmit">Add</span></button>
+      <div class="sheet-save"><button type="submit" class="btn primary"><span data-icon="check"></span><span id="moneySubmit">Add</span></button></div>
     </form>
   </dialog>
 

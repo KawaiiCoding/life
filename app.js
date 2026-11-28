@@ -21,6 +21,7 @@ const ICONS = {
   reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
   shaker: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M6.5 6h11l-1.2 14.2A2 2 0 0 1 14.3 22H9.7a2 2 0 0 1-2-1.8z"/><path d="M7.2 12h9.6"/>',
   unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.75-1.4"/><path d="M12 15v2"/>',
@@ -279,6 +280,16 @@ function dur(ms) {
   if (h) return `${h}h ${String(m).padStart(2, '0')}m`;
   return `${m}:${String(s).padStart(2, '0')}`;
 }
+// Parse numbers typed with either "," or "." as decimal mark (iOS EU keyboards give ",")
+function num(v) {
+  let t = String(v ?? '').trim().replace(/[\s'’€$£]/g, '');
+  const c = t.lastIndexOf(','), d = t.lastIndexOf('.');
+  if (c > -1 && d > -1) t = c > d ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else if (c > -1) t = t.replace(',', '.');
+  return parseFloat(t);
+}
+// Show a number in the user's own decimal style (e.g. "1250,4" on EU iPhones)
+const numStr = (v) => Number(v || 0).toLocaleString(navigator.language || 'en', { useGrouping: false, maximumFractionDigits: 2 });
 const level = (xp) => Math.floor(xp / XP_PER_LEVEL) + 1;
 const levelP = (xp) => (xp % XP_PER_LEVEL) / XP_PER_LEVEL;
 
@@ -381,7 +392,7 @@ function mealPlan(now = Date.now()) {
   const mains = mainsToday(now);
   if (mains.length >= MEAL.mains) return { state: 'done' };
   if (h >= MEAL.cutoff) return { state: 'closed', missed: MEAL.mains - mains.length };
-  const last = mains.at(-1);
+  const last = mains[mains.length - 1];
   const from = last ? hourOf(last.t) + MEAL.gapMin : MEAL.firstFrom;
   const to = Math.min(last ? hourOf(last.t) + MEAL.gapMax : MEAL.firstTo, MEAL.cutoff);
   if (h < from) return { state: 'wait', from, name: mealName(from) };
@@ -653,12 +664,12 @@ mdlg.addEventListener('click', (e) => { if (e.target === mdlg) mdlg.close(); });
 mform.addEventListener('change', (e) => { if (e.target.name === 'kind') setKind(e.target.value); });
 $('#quickAmounts').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  mform.amount.value = ((parseFloat(mform.amount.value) || 0) + Number(b.dataset.v)).toFixed(2);
+  mform.amount.value = numStr((num(mform.amount.value) || 0) + Number(b.dataset.v));
   vibrate(8);
 });
 mform.addEventListener('submit', (e) => {
   e.preventDefault();
-  const v = Math.round((parseFloat(mform.amount.value) || 0) * 100) / 100;
+  const v = Math.round((num(mform.amount.value) || 0) * 100) / 100;
   if (v <= 0) { mform.amount.focus(); return; }
   accrue();
   const amt = mform.kind.value === 'in' ? v : -v;
@@ -677,16 +688,16 @@ const form = $('#settingsForm');
 function openSettings() {
   accrue();
   form.name.value = S.name;
-  form.income.value = S.income;
+  form.income.value = numStr(S.income);
   form.payday.value = S.payday;
   form.mode.value = hasPay() ? 'salary' : 'none';
   $('#salaryFields').hidden = !hasPay();
   form.workOnly.checked = workCfg().on;
   form.workStart.value = S.work.start;
-  form.workHours.value = S.work.hours;
+  form.workHours.value = numStr(S.work.hours);
   form.querySelectorAll('[name=workDay]').forEach((c) => { c.checked = S.work.days.includes(Number(c.value)); });
   form.currency.value = S.currency;
-  form.balance.value = S.balance.toFixed(2);
+  form.balance.value = numStr(S.balance);
   form.sex.value = S.settings.sex;
   form.intensity.value = S.settings.intensity;
   updateRestHint();
@@ -700,7 +711,8 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   accrue();
   S.name = form.name.value.trim() || 'You';
-  S.income = Math.max(0, parseFloat(form.income.value) || 0);
+  const inc = num(form.income.value);
+  if (!Number.isNaN(inc)) S.income = Math.max(0, inc);
   S.payday = Math.min(31, Math.max(1, parseInt(form.payday.value, 10) || 1));
   S.currency = form.currency.value || 'EUR';
   S.mode = form.mode.value === 'none' ? 'none' : 'salary';
@@ -708,11 +720,11 @@ form.addEventListener('submit', (e) => {
   S.work = {
     only: form.workOnly.checked,
     start: form.workStart.value || '09:00',
-    hours: Math.max(0.5, Math.min(24, parseFloat(form.workHours.value) || 8)),
+    hours: Math.max(0.5, Math.min(24, num(form.workHours.value) || S.work.hours || 8)),
     days: [...form.querySelectorAll('[name=workDay]:checked')].map((c) => Number(c.value)),
   };
   rateCache = {};
-  const b = parseFloat(form.balance.value);
+  const b = num(form.balance.value);
   if (!Number.isNaN(b) && Math.abs(b - S.balance) >= 0.005) S.balance = b;
   S.settings.sex = form.sex.value;
   S.settings.intensity = form.intensity.value;
