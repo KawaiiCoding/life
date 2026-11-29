@@ -214,7 +214,16 @@
     <div class="desk-grid" id="deskGrid">
       <div class="d-clock">
         <div class="d-time"><span id="dTime">00:00</span><span class="d-sec"><span id="dSec">00</span><small id="dAmPm"></small></span></div>
-        <div class="d-date" id="dDate"></div>
+        <div class="d-sub">
+          <div class="d-date" id="dDate"></div>
+          <button type="button" class="pomo" id="pomo" data-state="idle" aria-label="20 minute focus timer">
+            <span class="pomo-dial">
+              <svg class="pomo-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="t" cx="18" cy="18" r="15"/><circle class="b" id="pomoBar" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>
+              <span class="pomo-ico" id="pomoIco"></span>
+            </span>
+            <span class="pomo-txt" id="pomoTxt">Focus 20:00</span>
+          </button>
+        </div>
       </div>
       <div class="d-card d-money">
         <div class="d-label"><i></i><span id="dMoneyLabel">Money</span></div>

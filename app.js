@@ -21,6 +21,7 @@ const ICONS = {
   reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
+  timer: '<path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/>',
   tablet: '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M12 8.5V12l2.5 1.5"/>',
   play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>',
   rotate: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M8 3.5A9 9 0 0 1 16 3.5l-1.5-1.5M16 20.5a9 9 0 0 1-8 0l1.5 1.5"/>',
@@ -112,6 +113,7 @@ function defaults() {
     place: null, // { query, name, country, lat, lon } for desk clock weather
     tempUnit: 'C',
     weather: null, // cached { t, key, temp, code, isDay, hi, lo }
+    pomo: null, // { end, credited } focus timer
     work: { only: true, start: '09:00', hours: 8, days: [1, 2, 3, 4, 5] },
     fitness: {
       strength: { xp: 0, last: 0, lastDay: null, count: 0, pendingXp: 0, pendingUntil: 0, protein: false, lost: false },
@@ -910,14 +912,19 @@ function renderDeskCal(now = Date.now()) {
 
 // --- per-frame render ---
 const timeFmt = new Intl.DateTimeFormat(LANG, { hour: '2-digit', minute: '2-digit' });
+const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+const setHTML = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
 function renderDesk() {
+  accrue();
   const now = Date.now(), d = new Date(now);
   const parts = timeFmt.formatToParts(d);
   const hm = parts.filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
   const ap = parts.find((p) => p.type === 'dayPeriod')?.value || '';
-  if ($('#dTime').textContent !== hm) $('#dTime').textContent = hm;
-  $('#dAmPm').textContent = ap;
-  $('#dSec').textContent = String(d.getSeconds()).padStart(2, '0');
+  setText($('#dTime'), hm);
+  setText($('#dAmPm'), ap);
+  setText($('#dSec'), String(d.getSeconds()).padStart(2, '0'));
+  pomoCheck(now);
+  renderPomo(now);
 
   const dk = dayKey(now);
   if (dk !== deskDay) {
@@ -933,15 +940,65 @@ function renderDesk() {
   }
 
   // money
-  $('#dBalance').innerHTML = balanceHTML(S.balance);
+  setHTML($('#dBalance'), balanceHTML(S.balance));
   const working = hasPay() && isWorking(now);
   const m = $('.d-money');
   m.classList.toggle('earning', working);
   m.classList.toggle('nopay', !hasPay());
-  $('#dMoneyLabel').textContent = !hasPay() ? 'Wallet' : working ? 'Earning now' : 'Off work';
-  $('#dRate').textContent = !hasPay() ? '' : working
+  setText($('#dMoneyLabel'), !hasPay() ? 'Wallet' : working ? 'Earning now' : 'Off work');
+  setText($('#dRate'), !hasPay() ? '' : working
     ? `+${money(ratePerSec(now) * 3600)} / hour · today ${money(earnedToday(now))}`
-    : `Today ${money(earnedToday(now))}`;
+    : `Today ${money(earnedToday(now))}`);
+}
+
+// --- 20-minute focus timer (silent) ---
+const POMO_MS = 20 * MIN, POMO_FOCUS = 10;
+let pomoArm = 0; // first tap while running arms "stop", second tap within 3s stops
+function pomoState(now = Date.now()) {
+  const p = S.pomo;
+  if (!p?.end) return { state: 'idle' };
+  if (now >= p.end) return { state: 'done' };
+  return { state: 'run', left: p.end - now };
+}
+function pomoCheck(now = Date.now()) {
+  const p = S.pomo;
+  if (!p?.end || now < p.end || p.credited) return;
+  p.credited = true;
+  rollFocusDay(now);
+  S.focus.xp += POMO_FOCUS; S.focus.todayCount++; S.focus.todayXp += POMO_FOCUS;
+  save();
+  vibrate([40, 80, 40]);
+  toast(`Focus session done · +${POMO_FOCUS} focus`, 'check');
+}
+const mmss = (ms) => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+function renderPomo(now = Date.now()) {
+  const st = pomoState(now), b = $('#pomo');
+  if (b.dataset.state !== st.state) b.dataset.state = st.state;
+  let txt, p;
+  if (st.state === 'idle') { txt = 'Focus 20:00'; p = 0; }
+  else if (st.state === 'run') { txt = now - pomoArm < 3000 ? 'Tap to stop' : mmss(st.left); p = 1 - st.left / POMO_MS; }
+  else { txt = 'Done'; p = 1; }
+  setText($('#pomoTxt'), txt);
+  const off = String(Math.round((100 - p * 100) * 10) / 10);
+  const bar = $('#pomoBar'); if (bar.getAttribute('stroke-dashoffset') !== off) bar.setAttribute('stroke-dashoffset', off);
+  setHTML($('#pomoIco'), icon(st.state === 'done' ? 'check' : 'timer'));
+}
+$('#pomo').addEventListener('click', (e) => {
+  e.stopPropagation(); showDeskUI();
+  const now = Date.now(), st = pomoState(now);
+  if (st.state === 'idle') { S.pomo = { end: now + POMO_MS, credited: false }; vibrate(10); }
+  else if (st.state === 'done') { S.pomo = null; }
+  else if (now - pomoArm < 3000) { S.pomo = null; pomoArm = 0; toast('Focus timer stopped', 'x'); }
+  else pomoArm = now;
+  save(); renderPomo(now);
+});
+
+// Battery: one update per second, lined up with the clock's second, and none while the screen is off
+function deskLoop() {
+  clearTimeout(deskTimer);
+  if (desk.hidden) return;
+  if (!document.hidden) renderDesk();
+  deskTimer = setTimeout(deskLoop, 1000 - (Date.now() % 1000) + 8);
 }
 
 // --- open / close ---
@@ -958,8 +1015,8 @@ function openDesk() {
   desk.hidden = false;
   document.body.classList.add('desk-open');
   deskDay = ''; deskMin = -1;
-  renderDeskWeather(); renderDesk();
-  deskTimer = setInterval(renderDesk, 100);
+  renderDeskWeather();
+  deskLoop();
   requestWake();
   showDeskUI();
   try { history.pushState({ desk: 1 }, ''); } catch {}
@@ -979,7 +1036,8 @@ function closeDesk(fromHistory = false) {
   if (desk.hidden) return;
   desk.hidden = true;
   document.body.classList.remove('desk-open');
-  clearInterval(deskTimer); deskTimer = null;
+  clearTimeout(deskTimer); deskTimer = null;
+  renderSlow(); renderMoney();
   try { wakeLock?.release(); } catch {} wakeLock = null;
   try { screen.orientation?.unlock?.(); } catch {}
   const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
@@ -998,7 +1056,7 @@ const onFsChange = () => {
 };
 document.addEventListener('fullscreenchange', onFsChange);
 document.addEventListener('webkitfullscreenchange', onFsChange);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !desk.hidden) requestWake(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !desk.hidden) { requestWake(); deskLoop(); } });
 
 /* ================= Boot ================= */
 hydrateIcons();
@@ -1006,8 +1064,11 @@ buildFitness();
 buildActions();
 accrue(); // credit time spent away
 renderSlow(); renderMoney();
-setInterval(renderMoney, 100);
-setInterval(renderSlow, 1000);
+// One update per second, lined up with the clock; skipped when the app is hidden or the desk clock is open
+(function tick() {
+  if (!document.hidden && desk.hidden) { renderMoney(); renderSlow(); pomoCheck(); }
+  setTimeout(tick, 1000 - (Date.now() % 1000) + 8);
+})();
 setInterval(save, 5000);
 document.addEventListener('visibilitychange', () => { accrue(); save(); if (!document.hidden) { renderSlow(); renderMoney(); } });
 window.addEventListener('pagehide', () => { accrue(); save(); });
