@@ -542,7 +542,7 @@ body.desk-open { overflow: hidden; }
   .dw-label { font-size: min(3.8vw, 2.1vh); }
   .dw-place, .dw-empty { font-size: min(3.2vw, 1.8vh); }
   .dw-place { flex-wrap: wrap; }
-  .dw-hl { margin-left: auto; }
+  .dw-hl { margin-left: 0; width: 100%; }
   .d-cal { font-size: min(3.1vw, 1.7vh); }
   .d-rotate {
     display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -562,6 +562,7 @@ body.desk-open .live i { animation: none; }
 .d-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 1.2vh 3vmin; margin-top: 1.6vh; }
 .d-sub .d-date { margin-top: 0; }
 .pomo {
+  margin-left: auto;
   display: inline-flex; align-items: center; gap: 10px;
   padding: 6px 16px 6px 6px; border-radius: 99px;
   background: #ffffff0c; border: 1px solid #ffffff14;
