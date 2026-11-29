@@ -940,15 +940,17 @@ function renderDesk() {
   }
 
   // money
-  setHTML($('#dBalance'), balanceHTML(S.balance));
+  // big: made today (pay earned today + money added today) · small: total balance
+  const sod = startOfDay(now);
+  const addedToday = S.tx.reduce((sum, x) => sum + (x.t >= sod && x.amt > 0 ? x.amt : 0), 0);
+  const madeToday = (hasPay() ? earnedToday(now) : 0) + addedToday;
+  setHTML($('#dBalance'), balanceHTML(madeToday));
   const working = hasPay() && isWorking(now);
   const m = $('.d-money');
   m.classList.toggle('earning', working);
   m.classList.toggle('nopay', !hasPay());
-  setText($('#dMoneyLabel'), !hasPay() ? 'Wallet' : working ? 'Earning now' : 'Off work');
-  setText($('#dRate'), !hasPay() ? '' : working
-    ? `+${money(ratePerSec(now) * 3600)} / hour · today ${money(earnedToday(now))}`
-    : `Today ${money(earnedToday(now))}`);
+  setText($('#dMoneyLabel'), working ? 'Made today · earning now' : 'Made today');
+  setText($('#dRate'), `Total ${money(S.balance)}` + (working ? ` · +${money(ratePerSec(now) * 3600)} / hour` : ''));
 }
 
 // --- 20-minute focus timer (silent) ---
