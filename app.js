@@ -725,8 +725,8 @@ async function fillRegions(country, selected = '') {
 function showCalHint() {
   const e = S.cal.ics;
   $('#calHint').innerHTML = icon('clock') + ' ' + (S.desk.icsUrl
-    ? (e ? `Linked · ${e.events.length} events` : 'Link saved · loads when the desk clock opens')
-    : 'Paste a public .ics link (e.g. Google Calendar “Public address in iCal format”)');
+    ? (e ? `Linked · ${e.events.length} events` : 'Saved · if nothing shows, the site blocks web apps')
+    : 'Public .ics link. The site must allow web apps to read it (Google / iCloud links usually don’t)');
 }
 
 const dlg = $('#settings');
