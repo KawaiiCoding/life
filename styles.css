@@ -474,8 +474,6 @@ body.desk-open { overflow: hidden; }
 .d-sec { display: flex; flex-direction: column; font-size: .26em; font-weight: 300; letter-spacing: 0; color: var(--muted); margin: .3em 0 0 .3em; line-height: 1; }
 .d-sec small { font-size: .55em; margin-top: .35em; text-transform: uppercase; letter-spacing: .08em; }
 .d-date { margin-top: 1.6vh; font-size: min(5.6vh, 3.2vw); font-weight: 400; color: #ddd3d4; text-transform: capitalize; }
-.d-tick { margin-top: 2.4vh; height: 3px; max-width: 62%; border-radius: 3px; background: #ffffff14; overflow: hidden; }
-.d-tick i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f6eeee, #8ee6b0); border-radius: 3px; }
 
 /* money */
 .d-money { grid-column: 1; grid-row: 2; }
@@ -539,8 +537,7 @@ body.desk-open { overflow: hidden; }
   .d-clock { grid-row: 1; }
   .d-time { font-size: min(24vw, 15vh); }
   .d-date { font-size: min(5.4vw, 3vh); }
-  .d-tick { max-width: 100%; }
-  .d-money { grid-column: 1; grid-row: 2; }
+    .d-money { grid-column: 1; grid-row: 2; }
   .d-label { font-size: min(3.2vw, 1.8vh); }
   .d-balance { font-size: min(11vw, 6.5vh); }
   .d-rate { font-size: min(3.6vw, 2vh); }

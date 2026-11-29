@@ -918,7 +918,6 @@ function renderDesk() {
   if ($('#dTime').textContent !== hm) $('#dTime').textContent = hm;
   $('#dAmPm').textContent = ap;
   $('#dSec').textContent = String(d.getSeconds()).padStart(2, '0');
-  $('#dTick').style.width = ((d.getSeconds() + d.getMilliseconds() / 1000) / 60) * 100 + '%';
 
   const dk = dayKey(now);
   if (dk !== deskDay) {
