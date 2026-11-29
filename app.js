@@ -21,6 +21,18 @@ const ICONS = {
   reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
+  play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>',
+  rotate: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M8 3.5A9 9 0 0 1 16 3.5l-1.5-1.5M16 20.5a9 9 0 0 1-8 0l1.5 1.5"/>',
+  pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  cloudSun: '<path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41"/><path d="M15.95 12.65a4 4 0 0 0-5.93-4.13"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/>',
+  cloudMoon: '<path d="M10.19 4.5A5 5 0 0 0 16.4 11"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/>',
+  rain: '<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M16 14v6M8 14v6M12 16v6"/>',
+  snow: '<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01"/>',
+  storm: '<path d="M6 16.33A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.97"/><path d="m13 12-3 5h4l-3 5"/>',
+  fog: '<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M16 17H7M17 21H9"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
   shaker: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M6.5 6h11l-1.2 14.2A2 2 0 0 1 14.3 22H9.7a2 2 0 0 1-2-1.8z"/><path d="M7.2 12h9.6"/>',
@@ -96,6 +108,9 @@ function defaults() {
     mode: 'salary', // 'salary' = paycheck, 'none' = no paycheck (manual only)
     tx: [], // [{ t, amt, note }] manual add / spend, newest last
     payday: 1, // day of month you get paid
+    place: null, // { query, name, country, lat, lon } for desk clock weather
+    tempUnit: 'C',
+    weather: null, // cached { t, key, temp, code, isDay, hi, lo }
     work: { only: true, start: '09:00', hours: 8, days: [1, 2, 3, 4, 5] },
     fitness: {
       strength: { xp: 0, last: 0, lastDay: null, count: 0, pendingXp: 0, pendingUntil: 0, protein: false, lost: false },
@@ -691,6 +706,9 @@ function openSettings() {
   form.income.value = numStr(S.income);
   form.payday.value = S.payday;
   form.mode.value = hasPay() ? 'salary' : 'none';
+  form.city.value = S.place?.query || '';
+  form.tempUnit.value = S.tempUnit || 'C';
+  showPlaceHint();
   $('#salaryFields').hidden = !hasPay();
   form.workOnly.checked = workCfg().on;
   form.workStart.value = S.work.start;
@@ -716,6 +734,11 @@ form.addEventListener('submit', (e) => {
   S.payday = Math.min(31, Math.max(1, parseInt(form.payday.value, 10) || 1));
   S.currency = form.currency.value || 'EUR';
   S.mode = form.mode.value === 'none' ? 'none' : 'salary';
+  const unit = form.tempUnit.value === 'F' ? 'F' : 'C';
+  if (unit !== S.tempUnit) { S.tempUnit = unit; S.weather = null; }
+  const city = form.city.value.trim();
+  if (!city) { S.place = null; S.weather = null; }
+  else if (city !== S.place?.query) setCity(city);
   S.lastTs = Date.now();
   S.work = {
     only: form.workOnly.checked,
@@ -805,6 +828,177 @@ $('#installBtn').addEventListener('click', async () => {
   if (!installEvt) return;
   installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#installBtn').hidden = true;
 });
+
+/* ================= Desk clock ================= */
+const LANG = navigator.language || 'en';
+const desk = $('#desk');
+let deskTimer = null, wakeLock = null, deskUiT = null, deskWasFs = false, deskDay = '', deskMin = -1;
+
+// --- weather (Open-Meteo, free, no key) ---
+function wmo(code, day) {
+  if (code === 0) return [day ? 'sun' : 'moon', 'Clear'];
+  if (code <= 2) return [day ? 'cloudSun' : 'cloudMoon', 'Partly cloudy'];
+  if (code === 3) return ['cloud', 'Cloudy'];
+  if (code === 45 || code === 48) return ['fog', 'Fog'];
+  if (code >= 51 && code <= 57) return ['rain', 'Drizzle'];
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return ['rain', code >= 80 ? 'Showers' : 'Rain'];
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ['snow', 'Snow'];
+  if (code >= 95) return ['storm', 'Thunderstorm'];
+  return ['cloud', '—'];
+}
+function showPlaceHint(text) {
+  const h = $('#placeHint');
+  h.innerHTML = icon('pin') + ' ' + esc(text || (S.place ? `${S.place.name}${S.place.country ? ', ' + S.place.country : ''}` : 'Pick a city to show its weather'));
+}
+async function setCity(query) {
+  showPlaceHint('Searching…');
+  try {
+    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=${encodeURIComponent(LANG.slice(0, 2))}&name=${encodeURIComponent(query)}`);
+    const g = (await r.json()).results?.[0];
+    if (!g) { toast(`City "${query}" not found`, 'x'); showPlaceHint('City not found'); return; }
+    S.place = { query, name: g.name, country: g.country || '', lat: g.latitude, lon: g.longitude };
+    S.weather = null; save();
+    showPlaceHint();
+    toast(`Weather: ${g.name}${g.country ? ', ' + g.country : ''}`, 'pin');
+    fetchWeather(true);
+  } catch { toast('No connection. City not saved', 'x'); showPlaceHint(); }
+}
+async function fetchWeather(force = false) {
+  const p = S.place; if (!p) return renderDeskWeather();
+  const key = `${p.lat},${p.lon},${S.tempUnit}`;
+  if (!force && S.weather?.key === key && Date.now() - S.weather.t < 15 * MIN) return renderDeskWeather();
+  try {
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto&temperature_unit=${S.tempUnit === 'F' ? 'fahrenheit' : 'celsius'}`;
+    const j = await (await fetch(u)).json();
+    S.weather = { t: Date.now(), key, temp: j.current.temperature_2m, code: j.current.weather_code, isDay: !!j.current.is_day, hi: j.daily.temperature_2m_max[0], lo: j.daily.temperature_2m_min[0] };
+    save();
+  } catch {}
+  renderDeskWeather();
+}
+function renderDeskWeather() {
+  const el = $('#dWeather');
+  if (!S.place) {
+    el.innerHTML = `<div class="dw-empty">${icon('pin')}<span>Add a city in<br>Settings → Desk clock</span></div>`;
+    return;
+  }
+  const w = S.weather;
+  if (!w) { el.innerHTML = `<div class="dw-empty">${icon('cloud')}<span>${esc(S.place.name)}<br><small>Loading weather…</small></span></div>`; return; }
+  const [ic, label] = wmo(w.code, w.isDay);
+  const r = (v) => Math.round(v) + '°';
+  el.innerHTML = `
+    <div class="dw-top"><span class="dw-ico">${icon(ic)}</span><span class="dw-temp">${r(w.temp)}</span></div>
+    <div class="dw-label">${label}</div>
+    <div class="dw-place">${icon('pin')}<span>${esc(S.place.name)}</span><span class="dw-hl">H ${r(w.hi)} · L ${r(w.lo)}</span></div>`;
+}
+
+// --- calendar ---
+function renderDeskCal(now = Date.now()) {
+  const d = new Date(now), y = d.getFullYear(), m = d.getMonth(), today = d.getDate();
+  const sundayFirst = /^en-(US|CA)|^ja|^ko|^zh|^he|^pt-BR/.test(LANG);
+  const first = (new Date(y, m, 1).getDay() - (sundayFirst ? 0 : 1) + 7) % 7;
+  const n = daysIn(y, m);
+  const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, (sundayFirst ? 7 : 1) + i).toLocaleDateString(LANG, { weekday: 'narrow' }));
+  let cells = '';
+  for (let i = 0; i < first; i++) cells += '<span></span>';
+  for (let i = 1; i <= n; i++) cells += `<span class="${i === today ? 'today' : i < today ? 'past' : ''}">${i}</span>`;
+  $('#dCal').innerHTML = `
+    <div class="dc-head">${d.toLocaleDateString(LANG, { month: 'long' })}<small>${y}</small></div>
+    <div class="dc-grid dc-wd">${wd.map((x) => `<span>${x}</span>`).join('')}</div>
+    <div class="dc-grid">${cells}</div>`;
+}
+
+// --- per-frame render ---
+const timeFmt = new Intl.DateTimeFormat(LANG, { hour: '2-digit', minute: '2-digit' });
+function renderDesk() {
+  const now = Date.now(), d = new Date(now);
+  const parts = timeFmt.formatToParts(d);
+  const hm = parts.filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
+  const ap = parts.find((p) => p.type === 'dayPeriod')?.value || '';
+  if ($('#dTime').textContent !== hm) $('#dTime').textContent = hm;
+  $('#dAmPm').textContent = ap;
+  $('#dSec').textContent = String(d.getSeconds()).padStart(2, '0');
+  $('#dTick').style.width = ((d.getSeconds() + d.getMilliseconds() / 1000) / 60) * 100 + '%';
+
+  const dk = dayKey(now);
+  if (dk !== deskDay) {
+    deskDay = dk;
+    $('#dDate').textContent = d.toLocaleDateString(LANG, { weekday: 'long', day: 'numeric', month: 'long' });
+    renderDeskCal(now);
+  }
+  if (d.getMinutes() !== deskMin) {
+    deskMin = d.getMinutes();
+    fetchWeather(); // uses 15-min cache
+    // gently shift the layout each minute so nothing burns into OLED screens
+    $('#deskGrid').style.transform = `translate(${Math.round(Math.random() * 10 - 5)}px, ${Math.round(Math.random() * 8 - 4)}px)`;
+  }
+
+  // money
+  $('#dBalance').innerHTML = balanceHTML(S.balance);
+  const working = hasPay() && isWorking(now);
+  const m = $('.d-money');
+  m.classList.toggle('earning', working);
+  m.classList.toggle('nopay', !hasPay());
+  $('#dMoneyLabel').textContent = !hasPay() ? 'Wallet' : working ? 'Earning now' : 'Off work';
+  $('#dRate').textContent = !hasPay() ? '' : working
+    ? `+${money(ratePerSec(now) * 3600)} / hour · today ${money(earnedToday(now))}`
+    : `Today ${money(earnedToday(now))}`;
+}
+
+// --- open / close ---
+async function requestWake() {
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+}
+function showDeskUI() {
+  desk.classList.add('ui');
+  clearTimeout(deskUiT);
+  deskUiT = setTimeout(() => desk.classList.remove('ui'), 3000);
+}
+function openDesk() {
+  if (!desk.hidden) return;
+  desk.hidden = false;
+  document.body.classList.add('desk-open');
+  deskDay = ''; deskMin = -1;
+  renderDeskWeather(); renderDesk();
+  deskTimer = setInterval(renderDesk, 100);
+  requestWake();
+  showDeskUI();
+  try { history.pushState({ desk: 1 }, ''); } catch {}
+  // real full screen + landscape where the browser allows it (Android / desktop; iPhone uses the overlay)
+  const el = document.documentElement;
+  const rfs = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (rfs) {
+    try {
+      Promise.resolve(rfs.call(el, { navigationUI: 'hide' }))
+        .then(() => screen.orientation?.lock?.('landscape'))
+        .catch(() => {});
+    } catch {}
+  }
+  vibrate(10);
+}
+function closeDesk(fromHistory = false) {
+  if (desk.hidden) return;
+  desk.hidden = true;
+  document.body.classList.remove('desk-open');
+  clearInterval(deskTimer); deskTimer = null;
+  try { wakeLock?.release(); } catch {} wakeLock = null;
+  try { screen.orientation?.unlock?.(); } catch {}
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsEl) { deskWasFs = false; try { (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => {}); } catch {} }
+  if (!fromHistory && history.state?.desk) history.back();
+}
+$('#deskBtn').addEventListener('click', (e) => { e.stopPropagation(); openDesk(); });
+$('#deskClose').addEventListener('click', (e) => { e.stopPropagation(); closeDesk(); });
+desk.addEventListener('click', showDeskUI);
+window.addEventListener('popstate', () => closeDesk(true));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDesk(); });
+const onFsChange = () => {
+  const fs = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fs) deskWasFs = true;
+  else if (deskWasFs) { deskWasFs = false; closeDesk(); } // user left full screen with the system gesture
+};
+document.addEventListener('fullscreenchange', onFsChange);
+document.addEventListener('webkitfullscreenchange', onFsChange);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !desk.hidden) requestWake(); });
 
 /* ================= Boot ================= */
 hydrateIcons();

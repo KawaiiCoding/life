@@ -38,8 +38,13 @@
           <span class="chip"><span data-icon="landmark"></span>Savings</span>
           <span class="live salary-only"><i></i>Live</span>
         </div>
-        <div class="balance" id="balance">€0.00</div>
-        <div class="rate salary-only" id="rate"><span data-icon="trending"></span><span>+€0.0000 / sec</span></div>
+        <div class="bal-row">
+          <div class="bal-col">
+            <div class="balance" id="balance">€0.00</div>
+            <div class="rate salary-only" id="rate"><span data-icon="trending"></span><span>+€0.0000 / sec</span></div>
+          </div>
+          <button type="button" class="play" id="deskBtn" aria-label="Open desk clock"><span data-icon="play"></span></button>
+        </div>
         <div class="bank-more" id="bankMore"><div>
         <div class="stats3 salary-only">
           <div><small>Per hour</small><b id="perHour">€0</b></div>
@@ -175,6 +180,20 @@
       </section>
 
       <section class="set">
+        <h4><span data-icon="play"></span>Desk clock</h4>
+        <div class="row2">
+          <label class="field"><span>Weather city</span><input name="city" type="text" placeholder="e.g. Paris" autocomplete="off" autocapitalize="words" enterkeyhint="done" /></label>
+          <label class="field"><span>Units</span>
+            <select name="tempUnit">
+              <option value="C">°C</option>
+              <option value="F">°F</option>
+            </select>
+          </label>
+        </div>
+        <p class="hint" id="placeHint"></p>
+      </section>
+
+      <section class="set">
         <h4><span data-icon="download"></span>Data</h4>
         <div class="btn-grid">
           <button type="button" class="btn ghost" id="exportBtn"><span data-icon="download"></span>Export</button>
@@ -188,6 +207,29 @@
       <div class="sheet-save"><button type="submit" class="btn primary" id="saveBtn"><span data-icon="check"></span>Save</button></div>
     </form>
   </dialog>
+
+  <!-- DESK CLOCK (full screen) -->
+  <div id="desk" class="desk" hidden>
+    <div class="desk-glow" aria-hidden="true"></div>
+    <div class="desk-grid" id="deskGrid">
+      <div class="d-clock">
+        <div class="d-time"><span id="dTime">00:00</span><span class="d-sec"><span id="dSec">00</span><small id="dAmPm"></small></span></div>
+        <div class="d-date" id="dDate"></div>
+        <div class="d-tick"><i id="dTick"></i></div>
+      </div>
+      <div class="d-card d-money">
+        <div class="d-label"><i></i><span id="dMoneyLabel">Money</span></div>
+        <div class="d-balance" id="dBalance"></div>
+        <div class="d-rate" id="dRate"></div>
+      </div>
+      <div class="d-side">
+        <div class="d-card d-weather" id="dWeather"></div>
+        <div class="d-card d-cal" id="dCal"></div>
+      </div>
+    </div>
+    <div class="d-rotate" aria-hidden="true"><span data-icon="rotate"></span>Turn your phone sideways</div>
+    <button type="button" class="desk-close" id="deskClose" aria-label="Close desk clock"><span data-icon="x"></span></button>
+  </div>
 
   <!-- ADD / SPEND -->
   <dialog id="moneyDlg" class="sheet">
