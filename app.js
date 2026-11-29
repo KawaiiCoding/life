@@ -949,7 +949,6 @@ function renderDesk() {
   const m = $('.d-money');
   m.classList.toggle('earning', working);
   m.classList.toggle('nopay', !hasPay());
-  setText($('#dMoneyLabel'), 'Made today');
   setText($('#dRate'), `Total ${money(S.balance)}` + (working ? ` · +${money(ratePerSec(now) * 3600)} / hour` : ''));
 }
 

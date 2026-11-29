@@ -587,3 +587,7 @@ body.desk-open .live i { animation: none; }
 @media (orientation: portrait) {
   .pomo { font-size: min(3.8vw, 2.1vh); }
 }
+/* money card: status dot only, tucked in the corner */
+.d-money { position: relative; }
+.d-money .d-label { position: absolute; top: 2.6vmin; right: 3.2vmin; }
+.d-money .d-balance { margin-top: 0; padding-right: 20px; }
