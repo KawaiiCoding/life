@@ -37,6 +37,8 @@ const ICONS = {
   fog: '<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M16 17H7M17 21H9"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
+  chevL: '<path d="m15 18-6-6 6-6"/>',
+  chevR: '<path d="m9 18 6-6-6-6"/>',
   shaker: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M6.5 6h11l-1.2 14.2A2 2 0 0 1 14.3 22H9.7a2 2 0 0 1-2-1.8z"/><path d="M7.2 12h9.6"/>',
   unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.75-1.4"/><path d="M12 15v2"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/>',
@@ -113,7 +115,9 @@ function defaults() {
     place: null, // { query, name, country, lat, lon } for desk clock weather
     tempUnit: 'C',
     weather: null, // cached { t, key, temp, code, isDay, hi, lo }
-    pomo: null, // { end, credited } focus timer
+    pomo: null, // { end, dur, credited } focus timer
+    desk: { showSec: true, pomoMin: 20, holCountry: '', holRegion: '', icsUrl: '' },
+    cal: { holi: {}, ics: null }, // cached holidays per country-year, linked calendar events
     work: { only: true, start: '09:00', hours: 8, days: [1, 2, 3, 4, 5] },
     fitness: {
       strength: { xp: 0, last: 0, lastDay: null, count: 0, pendingXp: 0, pendingUntil: 0, protein: false, lost: false },
@@ -700,8 +704,34 @@ mform.addEventListener('submit', (e) => {
 });
 
 /* ================= Settings ================= */
+function fillCountries() {
+  const sel = form.holCountry; if (sel.options.length > 1) return;
+  let dn = null; try { dn = new Intl.DisplayNames([LANG], { type: 'region' }); } catch {}
+  HOL_COUNTRIES.map((c) => [c, dn?.of(c) || c]).sort((a, b) => a[1].localeCompare(b[1]))
+    .forEach(([c, name]) => sel.add(new Option(name, c)));
+}
+async function fillRegions(country, selected = '') {
+  const sel = form.holRegion;
+  sel.length = 1; sel.disabled = !country;
+  if (!country) return;
+  const list = await loadHolidays(country, new Date().getFullYear()) || [];
+  if (form.holCountry.value !== country) return;
+  const codes = [...new Set(list.flatMap((h) => h.c || []))].sort((a, b) => (REGION_NAMES[a] || a).localeCompare(REGION_NAMES[b] || b));
+  sel.length = 1;
+  codes.forEach((c) => sel.add(new Option(REGION_NAMES[c] || c.replace(/^[A-Z]+-/, ''), c)));
+  sel.disabled = !codes.length;
+  sel.value = codes.includes(selected) ? selected : '';
+}
+function showCalHint() {
+  const e = S.cal.ics;
+  $('#calHint').innerHTML = icon('clock') + ' ' + (S.desk.icsUrl
+    ? (e ? `Linked · ${e.events.length} events` : 'Link saved · loads when the desk clock opens')
+    : 'Paste a public .ics link (e.g. Google Calendar “Public address in iCal format”)');
+}
+
 const dlg = $('#settings');
 const form = $('#settingsForm');
+form.holCountry.addEventListener('change', () => fillRegions(form.holCountry.value, ''));
 
 function openSettings() {
   accrue();
@@ -711,6 +741,13 @@ function openSettings() {
   form.mode.value = hasPay() ? 'salary' : 'none';
   form.city.value = S.place?.query || '';
   form.tempUnit.value = S.tempUnit || 'C';
+  form.showSec.checked = S.desk.showSec !== false;
+  form.pomoMin.value = S.desk.pomoMin || 20;
+  fillCountries();
+  form.holCountry.value = S.desk.holCountry || '';
+  fillRegions(S.desk.holCountry, S.desk.holRegion);
+  form.icsUrl.value = S.desk.icsUrl || '';
+  showCalHint();
   showPlaceHint();
   $('#salaryFields').hidden = !hasPay();
   form.workOnly.checked = workCfg().on;
@@ -739,6 +776,16 @@ form.addEventListener('submit', (e) => {
   S.mode = form.mode.value === 'none' ? 'none' : 'salary';
   const unit = form.tempUnit.value === 'F' ? 'F' : 'C';
   if (unit !== S.tempUnit) { S.tempUnit = unit; S.weather = null; }
+  S.desk.showSec = form.showSec.checked;
+  S.desk.pomoMin = Math.max(1, Math.min(180, parseInt(num(form.pomoMin.value), 10) || 20));
+  S.desk.holCountry = form.holCountry.value;
+  S.desk.holRegion = form.holCountry.value ? form.holRegion.value : '';
+  if (S.desk.holCountry) loadHolidays(S.desk.holCountry, new Date().getFullYear());
+  const ics = form.icsUrl.value.trim();
+  if (ics !== (S.desk.icsUrl || '')) {
+    S.desk.icsUrl = ics; S.cal.ics = null;
+    if (ics) loadICS(true).then((r) => toast(r ? `Calendar linked · ${r.events.length} events` : 'Could not load that calendar link', r ? 'check' : 'x'));
+  }
   const city = form.city.value.trim();
   if (!city) { S.place = null; S.weather = null; }
   else if (city !== S.place?.query) setCity(city);
@@ -824,14 +871,6 @@ resetBtn.addEventListener('click', () => {
   toast('Progress reset', 'reset');
 });
 
-// PWA install
-let installEvt;
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('#installBtn').hidden = false; });
-$('#installBtn').addEventListener('click', async () => {
-  if (!installEvt) return;
-  installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#installBtn').hidden = true;
-});
-
 /* ================= Desk clock ================= */
 const LANG = navigator.language || 'en';
 const desk = $('#desk');
@@ -895,19 +934,142 @@ function renderDeskWeather() {
 }
 
 // --- calendar ---
-function renderDeskCal(now = Date.now()) {
-  const d = new Date(now), y = d.getFullYear(), m = d.getMonth(), today = d.getDate();
+const pad2 = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+// --- public holidays (Nager.Date, free, no key). Off by default. ---
+const HOL_COUNTRIES = ['AT', 'AU', 'BE', 'CA', 'CH', 'CZ', 'DE', 'DK', 'ES', 'FI', 'FR', 'GB', 'IE', 'IT', 'LU', 'NL', 'NO', 'NZ', 'PL', 'PT', 'SE', 'US'];
+const REGION_NAMES = {
+  'DE-BW': 'Baden-Württemberg', 'DE-BY': 'Bayern', 'DE-BE': 'Berlin', 'DE-BB': 'Brandenburg', 'DE-HB': 'Bremen', 'DE-HH': 'Hamburg',
+  'DE-HE': 'Hessen', 'DE-MV': 'Mecklenburg-Vorpommern', 'DE-NI': 'Niedersachsen', 'DE-NW': 'Nordrhein-Westfalen', 'DE-RP': 'Rheinland-Pfalz',
+  'DE-SL': 'Saarland', 'DE-SN': 'Sachsen', 'DE-ST': 'Sachsen-Anhalt', 'DE-SH': 'Schleswig-Holstein', 'DE-TH': 'Thüringen',
+  'AT-1': 'Burgenland', 'AT-2': 'Kärnten', 'AT-3': 'Niederösterreich', 'AT-4': 'Oberösterreich', 'AT-5': 'Salzburg',
+  'AT-6': 'Steiermark', 'AT-7': 'Tirol', 'AT-8': 'Vorarlberg', 'AT-9': 'Wien',
+};
+const holFetching = {};
+async function loadHolidays(country, year) {
+  const key = `${country}-${year}`;
+  if (!country || S.cal.holi[key] || holFetching[key]) return S.cal.holi[key];
+  holFetching[key] = true;
+  try {
+    const r = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/${country}`);
+    if (!r.ok) throw 0;
+    S.cal.holi[key] = (await r.json()).map((h) => ({ d: h.date, n: h.localName || h.name, c: h.counties || null }));
+    // keep the cache small: only this country, last/this/next year
+    for (const k of Object.keys(S.cal.holi)) { const [c, y] = k.split('-'); if (c !== country || Math.abs(+y - year) > 1) delete S.cal.holi[k]; }
+    save();
+    if (!desk.hidden) renderDeskCal();
+  } catch {} finally { delete holFetching[key]; }
+  return S.cal.holi[key];
+}
+
+// --- linked calendar (.ics). The site must allow browser access (CORS). ---
+function parseICS(txt) {
+  const lines = txt.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
+  const out = []; let ev = null;
+  for (const l of lines) {
+    if (l === 'BEGIN:VEVENT') ev = {};
+    else if (l === 'END:VEVENT') { if (ev?.d) out.push(ev); ev = null; }
+    else if (ev) {
+      const i = l.indexOf(':'); if (i < 0) continue;
+      const k = l.slice(0, i).split(';')[0], v = l.slice(i + 1);
+      if (k === 'DTSTART') {
+        const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);
+        if (m) ev.d = m[7] ? ymd(new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]))) : `${m[1]}-${m[2]}-${m[3]}`;
+      } else if (k === 'SUMMARY') ev.n = v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1');
+      else if (k === 'RRULE' && /FREQ=YEARLY/.test(v)) ev.y = true;
+    }
+  }
+  const lo = ymd(new Date(Date.now() - 400 * DAY)), hi = ymd(new Date(Date.now() + 400 * DAY));
+  return out.filter((e) => e.y || (e.d >= lo && e.d <= hi)).slice(0, 1500);
+}
+async function loadICS(force = false) {
+  let url = (S.desk.icsUrl || '').trim();
+  if (!url) { S.cal.ics = null; return null; }
+  url = url.replace(/^webcal:/i, 'https:');
+  if (!force && S.cal.ics?.url === url && Date.now() - S.cal.ics.t < 6 * HOUR) return S.cal.ics;
+  try {
+    const r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw new Error('http');
+    const events = parseICS(await r.text());
+    S.cal.ics = { url, t: Date.now(), events };
+    save();
+    if (!desk.hidden) renderDeskCal();
+    return S.cal.ics;
+  } catch { return null; }
+}
+
+// events for one month → { day: [{ n, k: 'hol' | 'ev' }] }
+function monthEvents(y, m) {
+  const out = {}, add = (day, n, k) => (out[day] ||= []).push({ n, k });
+  const { holCountry: c, holRegion: r } = S.desk;
+  if (c) {
+    const list = S.cal.holi[`${c}-${y}`];
+    if (!list) loadHolidays(c, y);
+    else for (const h of list) {
+      if (+h.d.slice(5, 7) !== m + 1) continue;
+      if (h.c && (!r || !h.c.includes(r))) continue; // regional holiday, not for this region
+      add(+h.d.slice(8, 10), h.n, 'hol');
+    }
+  }
+  for (const e of S.cal.ics?.events || []) {
+    const ey = +e.d.slice(0, 4), em = +e.d.slice(5, 7) - 1;
+    if (em === m && (ey === y || (e.y && ey <= y))) add(+e.d.slice(8, 10), e.n || 'Event', 'ev');
+  }
+  return out;
+}
+
+// --- calendar (swipe left / right to change month) ---
+let calOff = 0, calBackT = null;
+function renderDeskCal(now = Date.now(), dir = 0) {
+  const t = new Date(now);
+  const v = new Date(t.getFullYear(), t.getMonth() + calOff, 1);
+  const y = v.getFullYear(), m = v.getMonth();
+  const isNow = calOff === 0, today = t.getDate();
   const sundayFirst = /^en-(US|CA)|^ja|^ko|^zh|^he|^pt-BR/.test(LANG);
-  const first = (new Date(y, m, 1).getDay() - (sundayFirst ? 0 : 1) + 7) % 7;
+  const first = (v.getDay() - (sundayFirst ? 0 : 1) + 7) % 7;
   const n = daysIn(y, m);
   const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, (sundayFirst ? 7 : 1) + i).toLocaleDateString(LANG, { weekday: 'narrow' }));
+  const ev = monthEvents(y, m);
   let cells = '';
   for (let i = 0; i < first; i++) cells += '<span></span>';
-  for (let i = 1; i <= n; i++) cells += `<span class="${i === today ? 'today' : i < today ? 'past' : ''}">${i}</span>`;
+  for (let i = 1; i <= n; i++) {
+    const cls = [isNow && i === today ? 'today' : '', (calOff < 0 || (isNow && i < today)) ? 'past' : ''];
+    if (ev[i]) cls.push(ev[i].some((e) => e.k === 'hol') ? 'hol' : 'ev');
+    cells += `<span class="${cls.join(' ').trim()}">${i}</span>`;
+  }
+  // one line under the grid: today's / next event this month
+  const days = Object.keys(ev).map(Number).sort((a, b) => a - b);
+  const nd = isNow ? days.find((d) => d >= today) : days[0];
+  const note = nd ? `<div class="dc-note ${ev[nd][0].k}"><b>${isNow && nd === today ? 'Today' : nd + '.'}</b> ${esc(ev[nd].map((e) => e.n).join(' · '))}</div>` : '';
   $('#dCal').innerHTML = `
-    <div class="dc-head">${d.toLocaleDateString(LANG, { month: 'long' })}<small>${y}</small></div>
+    <div class="dc-head">
+      <button type="button" class="dc-nav" data-cal="-1" aria-label="Previous month">${icon('chevL')}</button>
+      <button type="button" class="dc-title" data-cal="0">${v.toLocaleDateString(LANG, { month: 'long' })} <small>${y}</small>${isNow ? '' : '<em>Today</em>'}</button>
+      <button type="button" class="dc-nav" data-cal="1" aria-label="Next month">${icon('chevR')}</button>
+    </div>
     <div class="dc-grid dc-wd">${wd.map((x) => `<span>${x}</span>`).join('')}</div>
-    <div class="dc-grid">${cells}</div>`;
+    <div class="dc-grid dc-days ${dir > 0 ? 'in-r' : dir < 0 ? 'in-l' : ''}">${cells}</div>${note}`;
+}
+function shiftCal(d) {
+  calOff = d === 0 ? 0 : calOff + d;
+  renderDeskCal(Date.now(), d);
+  clearTimeout(calBackT);
+  if (calOff) calBackT = setTimeout(() => { calOff = 0; if (!desk.hidden) renderDeskCal(); }, 60e3); // back to this month after 1 min
+}
+{
+  const cal = $('#dCal'); let sx = null, sy = null;
+  cal.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; });
+  cal.addEventListener('pointerup', (e) => {
+    if (sx == null) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { cal._swiped = true; shiftCal(dx < 0 ? 1 : -1); vibrate(6); }
+  });
+  cal.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (cal._swiped) { cal._swiped = false; return; }
+    const b = e.target.closest('[data-cal]'); if (b) shiftCal(+b.dataset.cal);
+  });
 }
 
 // --- per-frame render ---
@@ -922,6 +1084,7 @@ function renderDesk() {
   const ap = parts.find((p) => p.type === 'dayPeriod')?.value || '';
   setText($('#dTime'), hm);
   setText($('#dAmPm'), ap);
+  desk.classList.toggle('nosec', !S.desk.showSec);
   setText($('#dSec'), String(d.getSeconds()).padStart(2, '0'));
   pomoCheck(now);
   renderPomo(now);
@@ -953,7 +1116,8 @@ function renderDesk() {
 }
 
 // --- 20-minute focus timer (silent) ---
-const POMO_MS = 20 * MIN, POMO_FOCUS = 10;
+const POMO_FOCUS = 10;
+const pomoMs = () => Math.max(1, Math.min(180, Number(S.desk.pomoMin) || 20)) * MIN;
 let pomoArm = 0; // first tap while running arms "stop", second tap within 3s stops
 function pomoState(now = Date.now()) {
   const p = S.pomo;
@@ -976,8 +1140,8 @@ function renderPomo(now = Date.now()) {
   const st = pomoState(now), b = $('#pomo');
   if (b.dataset.state !== st.state) b.dataset.state = st.state;
   let txt, p;
-  if (st.state === 'idle') { txt = 'Focus 20:00'; p = 0; }
-  else if (st.state === 'run') { txt = now - pomoArm < 3000 ? 'Tap to stop' : mmss(st.left); p = 1 - st.left / POMO_MS; }
+  if (st.state === 'idle') { txt = `Focus ${mmss(pomoMs())}`; p = 0; }
+  else if (st.state === 'run') { txt = now - pomoArm < 3000 ? 'Tap to stop' : mmss(st.left); p = 1 - st.left / (S.pomo.dur || pomoMs()); }
   else { txt = 'Done'; p = 1; }
   setText($('#pomoTxt'), txt);
   const off = String(Math.round((100 - p * 100) * 10) / 10);
@@ -987,7 +1151,7 @@ function renderPomo(now = Date.now()) {
 $('#pomo').addEventListener('click', (e) => {
   e.stopPropagation(); showDeskUI();
   const now = Date.now(), st = pomoState(now);
-  if (st.state === 'idle') { S.pomo = { end: now + POMO_MS, credited: false }; vibrate(10); }
+  if (st.state === 'idle') { const dur = pomoMs(); S.pomo = { end: now + dur, dur, credited: false }; vibrate(10); }
   else if (st.state === 'done') { S.pomo = null; }
   else if (now - pomoArm < 3000) { S.pomo = null; pomoArm = 0; toast('Focus timer stopped', 'x'); }
   else pomoArm = now;
@@ -1015,7 +1179,8 @@ function openDesk() {
   if (!desk.hidden) return;
   desk.hidden = false;
   document.body.classList.add('desk-open');
-  deskDay = ''; deskMin = -1;
+  deskDay = ''; deskMin = -1; calOff = 0;
+  loadICS();
   renderDeskWeather();
   deskLoop();
   requestWake();

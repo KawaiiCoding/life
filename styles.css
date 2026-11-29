@@ -591,3 +591,40 @@ body.desk-open .live i { animation: none; }
 .d-money { position: relative; }
 .d-money .d-label { position: absolute; top: 2.6vmin; right: 3.2vmin; }
 .d-money .d-balance { margin-top: 0; padding-right: 20px; }
+
+/* ---------- calendar: swipe, holidays, events ---------- */
+#dCal { touch-action: pan-y; }
+.d-cal .dc-head { display: flex; align-items: center; gap: .3em; margin-bottom: .45em; }
+.dc-title {
+  flex: 1; display: flex; align-items: baseline; gap: .35em; justify-content: center;
+  font-weight: 700; font-size: 1em; text-transform: capitalize; color: var(--text); min-width: 0;
+}
+.dc-title small { color: var(--muted); font-weight: 500; font-size: .85em; }
+.dc-title em { font-style: normal; font-size: .72em; font-weight: 700; color: #10261a; background: var(--green); padding: .1em .55em; border-radius: 99px; align-self: center; }
+.dc-nav { width: 1.9em; height: 1.9em; border-radius: 50%; display: grid; place-items: center; color: var(--muted); background: #ffffff08; flex: none; }
+.dc-nav:active { background: #ffffff1a; }
+.dc-days span { position: relative; height: 1.75em; }
+.dc-days .hol::after, .dc-days .ev::after {
+  content: ""; position: absolute; bottom: .05em; left: 50%; transform: translateX(-50%);
+  width: .32em; height: .32em; border-radius: 50%; background: var(--gold);
+}
+.dc-days .ev::after { background: var(--purple); }
+.dc-days .hol { color: var(--gold); }
+.dc-days .today.hol, .dc-days .today.ev { color: #10261a; }
+.dc-days .today::after { background: #10261a; }
+.dc-days.in-r { animation: calR .28s ease-out; }
+.dc-days.in-l { animation: calL .28s ease-out; }
+@keyframes calR { from { transform: translateX(14%); opacity: 0; } }
+@keyframes calL { from { transform: translateX(-14%); opacity: 0; } }
+.dc-note {
+  margin-top: .45em; padding-top: .45em; border-top: 1px solid #ffffff12;
+  font-size: .88em; color: #d9cfd0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dc-note b { color: var(--gold); font-weight: 700; margin-right: .2em; }
+.dc-note.ev b { color: var(--purple); }
+
+/* hide seconds option */
+.desk.nosec #dSec { display: none; }
+
+/* settings: disabled select */
+.field select:disabled { opacity: .45; }
